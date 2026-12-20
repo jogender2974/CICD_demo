@@ -1,3 +1,0 @@
-CalculatorTest 0 0
----
-CalculatorTest

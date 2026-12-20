@@ -1,6 +1,0 @@
-D:/Personal/CICD_demo/build/CMakeFiles/calculator.dir
-D:/Personal/CICD_demo/build/CMakeFiles/calculator_app.dir
-D:/Personal/CICD_demo/build/CMakeFiles/calculator_test.dir
-D:/Personal/CICD_demo/build/CMakeFiles/RUN_TESTS.dir
-D:/Personal/CICD_demo/build/CMakeFiles/ALL_BUILD.dir
-D:/Personal/CICD_demo/build/CMakeFiles/ZERO_CHECK.dir
