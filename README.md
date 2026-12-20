@@ -1,2 +1,2 @@
 # CICD_demo
-perform CI/CD operations
+this repo is used to perform CI/CD operation from 
