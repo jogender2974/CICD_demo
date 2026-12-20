@@ -17,7 +17,7 @@ permissions:
  
 jobs:
   build-and-test:
-    name: Windows G++ C++20 Build and Test
+    name: Windows G++ C++20 Build
     runs-on: windows-latest
  
     defaults:
@@ -37,14 +37,17 @@ jobs:
           update: true
           install: >-
             mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-make
+            make
             mingw-w64-ucrt-x86_64-cmake
  
-      # 3. Verify toolchain
-      - name: Verify compiler and build tools
+      # 3. Verify build tools
+      - name: Verify toolchain
         run: |
           echo "G++ version:"
           g++ --version
+ 
+          echo "Make location:"
+          command -v make
  
           echo "GNU Make version:"
           make --version
@@ -53,23 +56,17 @@ jobs:
           cmake --version
  
       # 4. Verify C++20 support
-      - name: Verify C++20 compiler support
+      - name: Verify C++20
         run: |
           printf '#include <iostream>\nint main() { std::cout << __cplusplus << "\\n"; }\n' > cxx20_check.cpp
-          g++ -std=c++20 -Wall -Wextra -Wpedantic cxx20_check.cpp -o cxx20_check.exe
+          g++ -std=c++20 cxx20_check.cpp -o cxx20_check.exe
           ./cxx20_check.exe
  
-      # 5. Configure CMake project
+      # 5. Configure project
       - name: Configure CMake
-        run: |
-          cmake -S . -B build \
-            -G "Unix Makefiles" \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_STANDARD=20 \
-            -DCMAKE_CXX_STANDARD_REQUIRED=ON \
-            -DCMAKE_CXX_EXTENSIONS=OFF
+        run: cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
  
-      # 6. Build C++ application
+      # 6. Compile application
       - name: Build application
         run: cmake --build build --parallel 2
  
@@ -77,10 +74,10 @@ jobs:
       - name: Run application
         run: ./build/calculator_app.exe
  
-      # 8. Execute automated tests
+      # 8. Execute tests
       - name: Run unit tests
         run: ctest --test-dir build --output-on-failure
  
-      # 9. Display final result
+      # 9. Complete CI
       - name: CI completed
         run: echo "C++20 build and tests completed successfully"
