@@ -17,24 +17,70 @@ permissions:
  
 jobs:
   build-and-test:
-    name: Windows C++20 Build
+    name: Windows G++ C++20 Build and Test
     runs-on: windows-latest
  
+    defaults:
+      run:
+        shell: msys2 {0}
+ 
     steps:
+      # 1. Checkout source code
       - name: Checkout source
         uses: actions/checkout@v4
  
-      - name: Check CMake
-        run: cmake --version
+      # 2. Install GCC, GNU Make and CMake
+      - name: Install build tools
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-make
+            mingw-w64-ucrt-x86_64-cmake
  
+      # 3. Verify toolchain
+      - name: Verify compiler and build tools
+        run: |
+          echo "G++ version:"
+          g++ --version
+ 
+          echo "GNU Make version:"
+          make --version
+ 
+          echo "CMake version:"
+          cmake --version
+ 
+      # 4. Verify C++20 support
+      - name: Verify C++20 compiler support
+        run: |
+          printf '#include <iostream>\nint main() { std::cout << __cplusplus << "\\n"; }\n' > cxx20_check.cpp
+          g++ -std=c++20 -Wall -Wextra -Wpedantic cxx20_check.cpp -o cxx20_check.exe
+          ./cxx20_check.exe
+ 
+      # 5. Configure CMake project
       - name: Configure CMake
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: |
+          cmake -S . -B build \
+            -G "Unix Makefiles" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=20 \
+            -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+            -DCMAKE_CXX_EXTENSIONS=OFF
  
+      # 6. Build C++ application
       - name: Build application
-        run: cmake --build build --config Release --parallel 2
+        run: cmake --build build --parallel 2
  
+      # 7. Execute application
       - name: Run application
-        run: .\build\Release\calculator_app.exe
+        run: ./build/calculator_app.exe
  
-      - name: Run automated tests
-        run: ctest --test-dir build -C Release --output-on-failure
+      # 8. Execute automated tests
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+ 
+      # 9. Display final result
+      - name: CI completed
+        run: echo "C++20 build and tests completed successfully"
