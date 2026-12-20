@@ -1,7 +1,7 @@
 #include <stdio.h>
 
-int  main()
+int main()
 {
-printf("Hello World from multi job feature branchs");
-return 0;
+    printf("push commit already merged command");
+    return 0;
 }
