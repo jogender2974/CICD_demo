@@ -16,6 +16,8 @@ permissions:
   contents: read
  
 jobs:
+ 
+  # JOB 1: BUILD, ANALYSE AND TEST
   build-and-test:
     name: Windows G++ C++20 Build
     runs-on: windows-latest
@@ -25,11 +27,9 @@ jobs:
         shell: msys2 {0}
  
     steps:
-      # 1. Checkout source code
       - name: Checkout source
         uses: actions/checkout@v4
  
-      # 2. Install GCC, GNU Make and CMake
       - name: Install build tools
         uses: msys2/setup-msys2@v2
         with:
@@ -37,40 +37,44 @@ jobs:
           update: true
           install: >-
             mingw-w64-ucrt-x86_64-gcc
-            make
             mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-cppcheck
+            make
  
-      # 3. Verify build tools
       - name: Verify toolchain
         run: |
           g++ --version
           make --version
           cmake --version
+          cppcheck --version
  
-      # 4. Verify C++20 support
-      - name: Verify C++20
+      # STATIC ANALYSIS
+      - name: Cppcheck source and tests
         run: |
-          printf '#include <iostream>\nint main() { std::cout << __cplusplus << "\\n"; }\n' > cxx20_check.cpp
-          g++ -std=c++20 cxx20_check.cpp -o cxx20_check.exe
-          ./cxx20_check.exe
+          cppcheck \
+            --enable=warning,style,performance,portability \
+            --error-exitcode=1 \
+            --language=c++ \
+            --std=c++20 \
+            -I src \
+            src \
+            tests
  
-      # 5. Configure CMake
+      # BUILD
       - name: Configure CMake
         run: cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
  
-      # 6. Build application
       - name: Build application
         run: cmake --build build --parallel 2
  
-      # 7. Run application
+      # EXECUTION AND TESTING
       - name: Run application
         run: ./build/calculator_app.exe
  
-      # 8. Run unit tests
       - name: Run unit tests
         run: ctest --test-dir build --output-on-failure
  
-      # 9. Save compiled executables
+      # ARTIFACT
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -81,6 +85,25 @@ jobs:
           if-no-files-found: error
           retention-days: 7
  
-      # 10. Complete CI
-      - name: CI completed
-        run: echo "C++20 build, tests and artifact upload completed successfully"
+  # JOB 2: DEPLOY
+  deploy:
+    name: Deploy Application
+    runs-on: windows-latest
+    needs: build-and-test
+ 
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: C++20-Windows-Build
+          path: deploy-package
+ 
+      - name: Verify deployment package
+        shell: pwsh
+        run: |
+          Get-ChildItem deploy-package -Recurse
+ 
+      - name: Deployment completed
+        shell: pwsh
+        run: |
+          Write-Host "Application package is ready for deployment"
