@@ -1,58 +1,44 @@
-name: Multi Job CI Pipeline
+name: C++20 Application CI
  
 on:
   push:
+    branches:
+      - main
+      - 'feature/**'
+ 
   pull_request:
     branches:
       - main
-    
-    types:
-      - opened
-      - synchronize
-      - reopened
-
+ 
   workflow_dispatch:
  
 permissions:
   contents: read
  
 jobs:
- 
-  build:
-    name: Build Environment
-    runs-on: ubuntu-latest
+  build-and-test:
+    name: Build and Test C++20
+    runs-on: windows-latest
  
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
  
-      - name: Check GCC
-        run: g++ --version
+      - name: Check CMake
+        run: cmake --version
  
-      - name: Build job completed
-        run: echo "Build job completed"
+      - name: Check MSVC compiler
+        run: cl
+        shell: cmd
  
-  test:
-    name: Test Environment
-    runs-on: ubuntu-latest
+      - name: Configure CMake
+        run: cmake -S . -B build -A x64
  
-    steps:
-      - name: Check test environment
-        run: |
-          echo "Executing test job"
-          uname -a
+      - name: Build application
+        run: cmake --build build --config Release --parallel 2
  
-      - name: Test job completed
-        run: echo "Test job completed"
+      - name: Run application
+        run: .\build\Release\calculator_app.exe
  
-  report:
-    name: Final Report
-    needs: [build, test]
-    runs-on: ubuntu-latest
- 
-    steps:
-      - name: Display report
-        run: |
-          echo "Build job successful"
-          echo "Test job successful"
-          echo "CI pipeline completed"
+      - name: Run automated tests
+        run: ctest --test-dir build -C Release --output-on-failure
