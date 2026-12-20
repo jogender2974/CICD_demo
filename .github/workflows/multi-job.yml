@@ -43,16 +43,8 @@ jobs:
       # 3. Verify build tools
       - name: Verify toolchain
         run: |
-          echo "G++ version:"
           g++ --version
- 
-          echo "Make location:"
-          command -v make
- 
-          echo "GNU Make version:"
           make --version
- 
-          echo "CMake version:"
           cmake --version
  
       # 4. Verify C++20 support
@@ -62,22 +54,33 @@ jobs:
           g++ -std=c++20 cxx20_check.cpp -o cxx20_check.exe
           ./cxx20_check.exe
  
-      # 5. Configure project
+      # 5. Configure CMake
       - name: Configure CMake
         run: cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
  
-      # 6. Compile application
+      # 6. Build application
       - name: Build application
         run: cmake --build build --parallel 2
  
-      # 7. Execute application
+      # 7. Run application
       - name: Run application
         run: ./build/calculator_app.exe
  
-      # 8. Execute tests
+      # 8. Run unit tests
       - name: Run unit tests
         run: ctest --test-dir build --output-on-failure
  
-      # 9. Complete CI
+      # 9. Save compiled executables
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: C++20-Windows-Build
+          path: |
+            build/calculator_app.exe
+            build/calculator_test.exe
+          if-no-files-found: error
+          retention-days: 7
+ 
+      # 10. Complete CI
       - name: CI completed
-        run: echo "C++20 build and tests completed successfully"
+        run: echo "C++20 build, tests and artifact upload completed successfully"
