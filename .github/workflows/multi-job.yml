@@ -17,9 +17,11 @@ permissions:
  
 jobs:
  
-  # JOB 1: BUILD, ANALYSE AND TEST
+  # ==========================================
+  # JOB 1: STATIC ANALYSIS, BUILD AND TEST
+  # ==========================================
   build-and-test:
-    name: Windows G++ C++20 Build
+    name: C++20 Build and Quality Checks
     runs-on: windows-latest
  
     defaults:
@@ -27,9 +29,12 @@ jobs:
         shell: msys2 {0}
  
     steps:
+ 
+      # 1. Checkout source code
       - name: Checkout source
         uses: actions/checkout@v4
  
+      # 2. Install build and analysis tools
       - name: Install build tools
         uses: msys2/setup-msys2@v2
         with:
@@ -41,6 +46,7 @@ jobs:
             mingw-w64-ucrt-x86_64-cppcheck
             make
  
+      # 3. Verify toolchain
       - name: Verify toolchain
         run: |
           g++ --version
@@ -48,7 +54,9 @@ jobs:
           cmake --version
           cppcheck --version
  
-      # STATIC ANALYSIS
+      # ======================================
+      # 4. CPPCHECK STATIC ANALYSIS
+      # ======================================
       - name: Cppcheck source and tests
         run: |
           cppcheck \
@@ -57,24 +65,49 @@ jobs:
             --language=c++ \
             --std=c++20 \
             -I src \
-            src \
-            tests
+            -I tests \
+            --xml \
+            --xml-version=2 \
+            src tests \
+            2> cppcheck-report.xml
  
-      # BUILD
+      # 5. Upload Cppcheck report
+      - name: Upload Cppcheck report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cppcheck-Static-Analysis-Report
+          path: cppcheck-report.xml
+          if-no-files-found: warn
+          retention-days: 30
+ 
+      # ======================================
+      # 6. CMAKE CONFIGURATION
+      # ======================================
       - name: Configure CMake
-        run: cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+        run: >
+          cmake -S . -B build
+          -G "Unix Makefiles"
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic"
  
+      # 7. Build application
       - name: Build application
         run: cmake --build build --parallel 2
  
-      # EXECUTION AND TESTING
+      # ======================================
+      # 8. RUN APPLICATION
+      # ======================================
       - name: Run application
         run: ./build/calculator_app.exe
  
+      # 9. Run unit tests
       - name: Run unit tests
         run: ctest --test-dir build --output-on-failure
  
-      # ARTIFACT
+      # ======================================
+      # 10. UPLOAD BUILD ARTIFACT
+      # ======================================
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -85,25 +118,43 @@ jobs:
           if-no-files-found: error
           retention-days: 7
  
-  # JOB 2: DEPLOY
+  # ==========================================
+  # JOB 2: DEPLOYMENT PACKAGE VERIFICATION
+  # ==========================================
   deploy:
-    name: Deploy Application
+    name: Deploy Package Verification
     runs-on: windows-latest
+ 
     needs: build-and-test
  
     steps:
+ 
+      # 1. Download build artifact from Job 1
       - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
           name: C++20-Windows-Build
           path: deploy-package
  
+      # 2. Verify downloaded files
       - name: Verify deployment package
         shell: pwsh
         run: |
+          Write-Host "Deployment package contents:"
           Get-ChildItem deploy-package -Recurse
  
+          if (!(Test-Path "deploy-package/calculator_app.exe")) {
+              throw "Application executable missing"
+          }
+ 
+          if (!(Test-Path "deploy-package/calculator_test.exe")) {
+              throw "Test executable missing"
+          }
+ 
+          Write-Host "Package verification successful"
+ 
+      # 3. Complete deployment verification
       - name: Deployment completed
         shell: pwsh
         run: |
-          Write-Host "Application package is ready for deployment"
+          Write-Host "C++20 application package is ready"
