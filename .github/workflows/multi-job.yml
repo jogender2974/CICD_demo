@@ -1,58 +1,86 @@
-name: Multi Job CI Pipeline
+name: C++20 Application CI
  
 on:
   push:
+    branches:
+      - main
+      - 'feature/**'
+ 
   pull_request:
     branches:
       - main
-    
-    types:
-      - opened
-      - synchronize
-      - reopened
-
+ 
   workflow_dispatch:
  
 permissions:
   contents: read
  
 jobs:
+  build-and-test:
+    name: Windows G++ C++20 Build
+    runs-on: windows-latest
  
-  build:
-    name: Build Environment
-    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: msys2 {0}
  
     steps:
+      # 1. Checkout source code
       - name: Checkout source
         uses: actions/checkout@v4
  
-      - name: Check GCC
-        run: g++ --version
+      # 2. Install GCC, GNU Make and CMake
+      - name: Install build tools
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            make
+            mingw-w64-ucrt-x86_64-cmake
  
-      - name: Build job completed
-        run: echo "Build job completed"
- 
-  test:
-    name: Test Environment
-    runs-on: ubuntu-latest
- 
-    steps:
-      - name: Check test environment
+      # 3. Verify build tools
+      - name: Verify toolchain
         run: |
-          echo "Executing test job"
-          uname -a
+          g++ --version
+          make --version
+          cmake --version
  
-      - name: Test job completed
-        run: echo "Test job completed"
- 
-  report:
-    name: Final Report
-    needs: [build, test]
-    runs-on: ubuntu-latest
- 
-    steps:
-      - name: Display report
+      # 4. Verify C++20 support
+      - name: Verify C++20
         run: |
-          echo "Build job successful"
-          echo "Test job successful"
-          echo "CI pipeline completed"
+          printf '#include <iostream>\nint main() { std::cout << __cplusplus << "\\n"; }\n' > cxx20_check.cpp
+          g++ -std=c++20 cxx20_check.cpp -o cxx20_check.exe
+          ./cxx20_check.exe
+ 
+      # 5. Configure CMake
+      - name: Configure CMake
+        run: cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release
+ 
+      # 6. Build application
+      - name: Build application
+        run: cmake --build build --parallel 2
+ 
+      # 7. Run application
+      - name: Run application
+        run: ./build/calculator_app.exe
+ 
+      # 8. Run unit tests
+      - name: Run unit tests
+        run: ctest --test-dir build --output-on-failure
+ 
+      # 9. Save compiled executables
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: C++20-Windows-Build
+          path: |
+            build/calculator_app.exe
+            build/calculator_test.exe
+          if-no-files-found: error
+          retention-days: 7
+ 
+      # 10. Complete CI
+      - name: CI completed
+        run: echo "C++20 build, tests and artifact upload completed successfully"
